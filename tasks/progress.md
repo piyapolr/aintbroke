@@ -16,7 +16,7 @@
 
 ### Phase 5 — Complete ✓
 - Error handling on all providers, stale snapshot fallback
-- 29 tests (all 8 providers covered), CI, docs, PyPI workflow
+- 39 tests (all 8 providers have dedicated unit tests), CI, docs, PyPI workflow
 - CONTRIBUTING.md, CHANGELOG.md, docs/PROVIDERS.md
 
 ### Release — Complete ✓
@@ -24,7 +24,19 @@
 - [x] GitHub repo: https://github.com/piyapolr/aintbroke
 - [x] Tag v0.1.0
 - [x] GitHub release with changelog
+- [x] CI passing (ruff, mypy, pytest)
 
-### Post-Release (manual)
-- Configure PyPI trusted publishing on GitHub for automated publish
-- Or: `twine upload dist/*` with PyPI API token
+### PyPI Publish — Blocked (one manual step)
+Publish workflow failed: PyPI trusted publisher not configured.
+
+**Fix on https://pypi.org** (create project `aintbroke` if needed, then add trusted publisher):
+| Field | Value |
+|-------|-------|
+| Owner | `piyapolr` |
+| Repository | `aintbroke` |
+| Workflow name | `publish.yml` |
+| Environment | *(leave empty)* |
+
+Then re-run: `gh workflow run publish.yml` or re-publish the v0.1.0 release.
+
+Alternative: `twine upload dist/*` with a PyPI API token.
