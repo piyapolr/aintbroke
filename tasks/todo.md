@@ -14,21 +14,16 @@
 
 ## Phase 4 — Dashboard + History ✓
 
-- [x] Implement `app.py` — Textual TUI dashboard
-- [x] Add `aintbroke watch` command for persistent dashboard
-- [x] Implement history views with ASCII sparklines
-- [x] Implement 90-day backfill for OpenAI, Claude Admin, OpenCode
-- [x] Add `aintbroke history` command with `--days` and `--provider` flags
-- [x] Add config commands (`config set-budget`, `config enable`, `config disable`)
+- [x] All Phase 4 tasks complete
 
-## Phase 5 — Polish + Release
+## Phase 5 — Polish + Release ✓
 
-- [ ] Error handling (rate limits, expired tokens, offline, missing creds)
-- [ ] JSON output mode (`--format json`)
-- [ ] Unit tests for each provider (mocked HTTP)
-- [ ] Integration tests for config loading
-- [ ] CLI tests with Click test runner
-- [ ] GitHub Actions CI (ruff, mypy, pytest)
-- [ ] README with install + quickstart
-- [ ] Provider setup guide
-- [ ] PyPI package publish
+- [x] Error handling (rate limits, expired tokens, offline, missing creds)
+- [x] JSON output mode (`--format json`)
+- [x] Unit tests for each provider (mocked HTTP)
+- [x] Integration tests for config loading
+- [x] CLI tests with Click test runner
+- [x] GitHub Actions CI (ruff, mypy, pytest)
+- [x] README with install + quickstart
+- [x] Provider setup guide (docs/PROVIDERS.md)
+- [x] PyPI publish workflow (.github/workflows/publish.yml)

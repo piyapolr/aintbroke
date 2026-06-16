@@ -189,7 +189,7 @@ class AintbrokeApp(App):
 
     def on_mount(self) -> None:
         interval = self._config.display.refresh_interval
-        self._refresh_timer = self.set_interval(interval, self._auto_refresh)
+        self._refresh_timer = self.set_interval(interval, self._scheduled_refresh)
         self._countdown_timer = self.set_interval(1, self._update_status)
         self._do_refresh()
 
@@ -239,7 +239,7 @@ class AintbrokeApp(App):
     def action_refresh(self) -> None:
         self._do_refresh()
 
-    def _auto_refresh(self) -> None:
+    def _scheduled_refresh(self) -> None:
         self._do_refresh()
 
     def action_prev_tab(self) -> None:

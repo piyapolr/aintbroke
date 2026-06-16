@@ -71,7 +71,7 @@ def _serialize_value(obj: object) -> object:
     if isinstance(obj, date):
         return obj.isoformat()
     if hasattr(obj, "__dataclass_fields__"):
-        return {k: _serialize_value(v) for k, v in asdict(obj).items()}  # type: ignore[arg-type]
+        return {k: _serialize_value(v) for k, v in asdict(obj).items()}  # type: ignore[call-overload]
     if isinstance(obj, list):
         return [_serialize_value(item) for item in obj]
     if isinstance(obj, dict):
@@ -148,6 +148,59 @@ def save_model_usage_daily(
         conn.commit()
     finally:
         conn.close()
+
+
+def get_latest_snapshot(provider: str) -> UsageSnapshot | None:
+    """Return the most recent snapshot for a provider."""
+    conn = get_connection()
+    try:
+        row = conn.execute(
+            """
+            SELECT * FROM snapshots
+            WHERE provider = ?
+            ORDER BY timestamp DESC
+            LIMIT 1
+            """,
+            (provider,),
+        ).fetchone()
+        if not row:
+            return None
+        windows_raw = json.loads(row["quota_state"] or "[]")
+        windows = [
+            QuotaWindow(
+                label=w["label"],
+                used_percent=w["used_percent"],
+                reset_at=datetime.fromisoformat(w["reset_at"]) if w.get("reset_at") else None,
+            )
+            for w in windows_raw
+        ]
+        credits = None
+        if row["credits"]:
+            credits = CreditBalance(**json.loads(row["credits"]))
+        spend = json.loads(row["spend"]) if row["spend"] else None
+        return UsageSnapshot(
+            provider=row["provider"],
+            timestamp=datetime.fromisoformat(row["timestamp"]),
+            windows=windows,
+            credits=credits,
+            spend=spend,
+        )
+    finally:
+        conn.close()
+
+
+def snapshot_to_usage_data(snapshot: UsageSnapshot, *, stale: bool = False) -> UsageData:
+    """Convert a stored snapshot back into UsageData."""
+    error = "[stale] Showing last-known data" if stale else None
+    return UsageData(
+        provider=snapshot.provider,
+        windows=snapshot.windows,
+        credits=snapshot.credits,
+        spend=snapshot.spend,
+        model_usage=snapshot.model_usage,
+        fetched_at=snapshot.timestamp,
+        error=error,
+    )
 
 
 def get_snapshots(

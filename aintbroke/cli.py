@@ -8,11 +8,17 @@ from dataclasses import asdict
 from datetime import date
 
 import click
+import httpx
 from rich.console import Console
 
 from aintbroke.config import ALL_PROVIDERS, load_config, save_config
 from aintbroke.cost import aggregate_model_usage, calculate_worth_ratio
-from aintbroke.db import save_model_usage_daily, save_snapshot
+from aintbroke.db import (
+    get_latest_snapshot,
+    save_model_usage_daily,
+    save_snapshot,
+    snapshot_to_usage_data,
+)
 from aintbroke.display import (
     render_cost_view,
     render_history_view,
@@ -21,6 +27,7 @@ from aintbroke.display import (
     render_projects_view,
     render_status_table,
 )
+from aintbroke.errors import format_request_error, not_configured
 from aintbroke.models import UsageData
 from aintbroke.providers import PROVIDERS
 from aintbroke.providers.base import Provider
@@ -47,11 +54,18 @@ async def fetch_all(
         provider_cls = PROVIDERS[name]
         provider: Provider = provider_cls()
         if not provider.is_available():
-            return UsageData(
-                provider=name,
-                error="Not configured",
-            )
-        data = await provider.fetch()
+            return UsageData(provider=name, error=not_configured(name))
+        try:
+            data = await provider.fetch()
+        except httpx.RequestError as exc:
+            stale = get_latest_snapshot(name)
+            if stale:
+                return snapshot_to_usage_data(stale, stale=True)
+            return UsageData(provider=name, error=format_request_error(exc))
+        if data.error and "Offline" in data.error:
+            stale = get_latest_snapshot(name)
+            if stale:
+                return snapshot_to_usage_data(stale, stale=True)
         if save_history and not data.error:
             save_snapshot(data)
             if data.model_usage:
@@ -216,8 +230,9 @@ def cost(output_format: str) -> None:
 
     if output_format == "json":
         output = [
-            {"provider": d.provider, "worth_ratio": asdict(r)}
+            {"provider": d.provider, "worth_ratio": asdict(r)}  # type: ignore[arg-type]
             for d, r in worth_ratios
+            if r is not None
         ]
         print(json.dumps(output, indent=2))
     else:

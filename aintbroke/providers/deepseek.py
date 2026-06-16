@@ -7,6 +7,7 @@ from datetime import datetime
 import httpx
 
 from aintbroke.config import get_api_key
+from aintbroke.errors import format_http_error, format_request_error, not_configured
 from aintbroke.models import CreditBalance, UsageData
 from aintbroke.providers.base import Provider
 
@@ -24,7 +25,7 @@ class DeepSeekProvider(Provider):
         if not api_key:
             return UsageData(
                 provider=self.name,
-                error="Not configured — set DEEPSEEK_API_KEY",
+                error=not_configured(self.name),
                 fetched_at=datetime.now(),
             )
 
@@ -39,13 +40,13 @@ class DeepSeekProvider(Provider):
         except httpx.HTTPStatusError as exc:
             return UsageData(
                 provider=self.name,
-                error=f"HTTP {exc.response.status_code}: {exc.response.text[:200]}",
+                error=format_http_error(exc),
                 fetched_at=datetime.now(),
             )
         except httpx.RequestError as exc:
             return UsageData(
                 provider=self.name,
-                error=f"Request failed: {exc}",
+                error=format_request_error(exc),
                 fetched_at=datetime.now(),
             )
 

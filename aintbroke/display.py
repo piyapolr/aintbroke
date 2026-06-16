@@ -130,7 +130,7 @@ def render_json(results: list[UsageData]) -> None:
         if hasattr(obj, "__dataclass_fields__"):
             from dataclasses import asdict
 
-            return {k: serialize(v) for k, v in asdict(obj).items()}
+            return {k: serialize(v) for k, v in asdict(obj).items()}  # type: ignore[call-overload]
         if isinstance(obj, list):
             return [serialize(item) for item in obj]
         if isinstance(obj, dict):

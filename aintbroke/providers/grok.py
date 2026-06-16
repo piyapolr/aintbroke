@@ -142,7 +142,9 @@ class GrokProvider(Provider):
             )
 
         identity = entry.get("email") if entry else None
-        plan = "SuperGrok" if entry and entry.get("auth_mode") == "oidc" else entry.get("auth_mode")
+        plan = None
+        if entry:
+            plan = "SuperGrok" if entry.get("auth_mode") == "oidc" else entry.get("auth_mode")
 
         return UsageData(
             provider=self.name,
