@@ -3,16 +3,19 @@
 from __future__ import annotations
 
 import asyncio
+import json
+from dataclasses import asdict
 from datetime import date
 
 import click
 from rich.console import Console
 
-from aintbroke.config import load_config
+from aintbroke.config import ALL_PROVIDERS, load_config, save_config
 from aintbroke.cost import aggregate_model_usage, calculate_worth_ratio
 from aintbroke.db import save_model_usage_daily, save_snapshot
 from aintbroke.display import (
     render_cost_view,
+    render_history_view,
     render_json,
     render_models_view,
     render_projects_view,
@@ -93,6 +96,113 @@ def check(output_format: str, provider_filter: str | None) -> None:
 
 
 @cli.command()
+def watch() -> None:
+    """Launch the live Textual dashboard."""
+    from aintbroke.app import run_dashboard
+
+    run_dashboard()
+
+
+@cli.command()
+@click.option("--days", default=90, help="Number of days of history")
+@click.option("--provider", "provider_filter", default=None, help="Filter by provider")
+@click.option("--format", "output_format", type=click.Choice(["table", "json"]), default="table")
+def history(days: int, provider_filter: str | None, output_format: str) -> None:
+    """Show usage history trends."""
+    from aintbroke.backfill import run_backfill_if_needed
+    from aintbroke.db import get_daily_spend_by_provider, get_quota_history
+
+    asyncio.run(run_backfill_if_needed(days=days))
+
+    if output_format == "json":
+        data: dict = {"days": days, "providers": {}}
+        for name in PROVIDERS:
+            if provider_filter and name != provider_filter:
+                continue
+            spend = get_daily_spend_by_provider(name, days=days)
+            quota = get_quota_history(name, days=days)
+            if spend or quota:
+                data["providers"][name] = {
+                    "spend": [(d.isoformat(), v) for d, v in spend],
+                    "quota": [(t.isoformat(), v) for t, v in quota],
+                }
+        print(json.dumps(data, indent=2))
+    else:
+        render_history_view(provider_filter, days=days, console=Console())
+
+
+@cli.group()
+def config() -> None:
+    """Manage aintbroke configuration."""
+
+
+@config.command("show")
+def config_show() -> None:
+    """Show current configuration."""
+    cfg = load_config()
+    output = {
+        "providers": {
+            name: {
+                "enabled": cfg.get_provider(name).enabled,
+                "source": cfg.get_provider(name).source,
+                "budget_monthly": cfg.get_provider(name).budget_monthly,
+            }
+            for name in ALL_PROVIDERS
+        },
+        "display": {
+            "refresh_interval": cfg.display.refresh_interval,
+            "currency": cfg.display.currency,
+        },
+    }
+    print(json.dumps(output, indent=2))
+
+
+@config.command("set-budget")
+@click.argument("provider")
+@click.argument("amount", type=float)
+@click.option("--monthly", is_flag=True, default=True, help="Set monthly budget")
+def config_set_budget(provider: str, amount: float, monthly: bool) -> None:
+    """Set monthly budget for a provider."""
+    if provider not in ALL_PROVIDERS:
+        raise click.ClickException(f"Unknown provider '{provider}'")
+    cfg = load_config()
+    prov = cfg.get_provider(provider)
+    if monthly:
+        prov.budget_monthly = amount
+    cfg.providers[provider] = prov
+    save_config(cfg)
+    click.echo(f"Set {provider} monthly budget to ${amount:.2f}")
+
+
+@config.command("enable")
+@click.argument("provider")
+def config_enable(provider: str) -> None:
+    """Enable a provider."""
+    if provider not in ALL_PROVIDERS:
+        raise click.ClickException(f"Unknown provider '{provider}'")
+    cfg = load_config()
+    prov = cfg.get_provider(provider)
+    prov.enabled = True
+    cfg.providers[provider] = prov
+    save_config(cfg)
+    click.echo(f"Enabled {provider}")
+
+
+@config.command("disable")
+@click.argument("provider")
+def config_disable(provider: str) -> None:
+    """Disable a provider."""
+    if provider not in ALL_PROVIDERS:
+        raise click.ClickException(f"Unknown provider '{provider}'")
+    cfg = load_config()
+    prov = cfg.get_provider(provider)
+    prov.enabled = False
+    cfg.providers[provider] = prov
+    save_config(cfg)
+    click.echo(f"Disabled {provider}")
+
+
+@cli.command()
 @click.option("--format", "output_format", type=click.Choice(["table", "json"]), default="table")
 def cost(output_format: str) -> None:
     """Show cost efficiency and worth ratio."""
@@ -105,14 +215,10 @@ def cost(output_format: str) -> None:
     worth_ratios = [(d, r) for d, r in worth_ratios if r is not None]
 
     if output_format == "json":
-        from dataclasses import asdict
-
         output = [
             {"provider": d.provider, "worth_ratio": asdict(r)}
             for d, r in worth_ratios
         ]
-        import json
-
         print(json.dumps(output, indent=2))
     else:
         render_cost_view(results, worth_ratios, Console())
@@ -129,9 +235,6 @@ def projects(output_format: str) -> None:
     summaries = provider.get_project_summaries()
 
     if output_format == "json":
-        import json
-        from dataclasses import asdict
-
         print(json.dumps([asdict(s) for s in summaries], indent=2, default=str))
     else:
         render_projects_view(summaries, Console())
@@ -149,9 +252,6 @@ def models(output_format: str) -> None:
     all_models = aggregate_model_usage(results)
 
     if output_format == "json":
-        import json
-        from dataclasses import asdict
-
         print(json.dumps([asdict(m) for m in all_models], indent=2))
     else:
         render_models_view(all_models, Console())

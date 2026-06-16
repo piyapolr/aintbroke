@@ -277,3 +277,99 @@ def render_models_view(
         table.add_row("", "", "", "TOTAL", f"[bold]${total_cost:.2f}[/bold]")
 
     console.print(Panel(table, border_style="blue"))
+
+
+SPARK_CHARS = " ▁▂▃▄▅▆▇█"
+
+
+def sparkline(values: list[float], width: int = 24) -> str:
+    """Render ASCII sparkline from numeric values."""
+    if not values:
+        return "░" * width
+    if len(values) > width:
+        step = len(values) / width
+        values = [values[int(i * step)] for i in range(width)]
+    max_val = max(values) or 1.0
+    result = []
+    for v in values:
+        idx = int((v / max_val) * (len(SPARK_CHARS) - 1))
+        result.append(SPARK_CHARS[idx])
+    return "".join(result).ljust(width, "░")
+
+
+def render_history_view(
+    provider_filter: str | None = None,
+    days: int = 90,
+    console: Console | None = None,
+) -> None:
+    """Print history trends with ASCII sparklines."""
+    from collections import defaultdict
+
+    from aintbroke.db import get_daily_spend_by_provider, get_quota_history, get_snapshots
+
+    console = console or Console()
+    lines: list[str] = []
+
+    spend_providers = ["openai", "claude", "opencode"]
+    if provider_filter:
+        spend_providers = [provider_filter] if provider_filter in spend_providers else []
+
+    for provider in spend_providers:
+        daily = get_daily_spend_by_provider(provider, days=days)
+        if not daily:
+            continue
+
+        monthly: dict[str, float] = defaultdict(float)
+        for d, amount in daily:
+            key = d.strftime("%b '%y")
+            monthly[key] += amount
+
+        lines.append(f"[bold cyan]{provider.capitalize()} Spend ($USD)[/bold cyan]")
+        max_monthly = max(monthly.values()) or 1.0
+        for month, amount in sorted(monthly.items(), reverse=True)[:6]:
+            bar_width = int((amount / max_monthly) * 28)
+            bar = "█" * bar_width + "░" * (28 - bar_width)
+            lines.append(f"  {month} {bar}  ${amount:.2f}")
+        lines.append("")
+
+    quota_providers = ["claude", "codex", "gemini", "grok"]
+    if provider_filter:
+        quota_providers = [provider_filter] if provider_filter in quota_providers else []
+
+    for provider in quota_providers:
+        history = get_quota_history(provider, label="Weekly", days=days)
+        if not history:
+            history = get_quota_history(provider, label="Session", days=days)
+        if not history:
+            snapshots = get_snapshots(provider=provider, days=days)
+            for snap in reversed(snapshots[-8:]):
+                if snap.windows:
+                    history.append((snap.timestamp, snap.windows[0].used_percent))
+        if not history:
+            continue
+
+        lines.append(f"[bold cyan]{provider.capitalize()} Usage %[/bold cyan]")
+        for ts, pct in history[-8:]:
+            bar = sparkline([pct], width=8)
+            date_str = ts.strftime("%b %d")
+            lines.append(f"  {date_str} {bar}  {pct:.0f}%")
+        lines.append("")
+
+    if not provider_filter:
+        lines.append(
+            "[yellow]⚠ Gemini, Codex, DeepSeek, Grok: Limited historical data[/yellow]\n"
+            "[dim]Run aintbroke regularly to build local snapshot history.[/dim]"
+        )
+    elif provider_filter in {"gemini", "codex", "deepseek", "grok"}:
+        snapshots = get_snapshots(provider=provider_filter, days=days)
+        if not snapshots:
+            lines.append(
+                f"[yellow]⚠ {provider_filter.capitalize()}: No historical data yet.[/yellow]\n"
+                "[dim]Start running aintbroke regularly to build history.[/dim]"
+            )
+
+    if not lines:
+        lines.append("[dim]No history data yet. Run `aintbroke check` to start collecting.[/dim]")
+
+    title = f"aintbroke — History (Last {days} Days)"
+    console.print(Panel("\n".join(lines), title=title, border_style="blue"))
