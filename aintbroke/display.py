@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
+from datetime import datetime
 
 from rich.console import Console
 from rich.panel import Panel
@@ -11,37 +11,7 @@ from rich.table import Table
 from rich.text import Text
 
 from aintbroke.models import UsageData
-
-
-def format_duration(seconds: float) -> str:
-    """Format seconds as human-readable duration (e.g. '2h 15m')."""
-    if seconds <= 0:
-        return "now"
-    total = int(seconds)
-    days, remainder = divmod(total, 86400)
-    hours, remainder = divmod(remainder, 3600)
-    minutes, _ = divmod(remainder, 60)
-    parts: list[str] = []
-    if days:
-        parts.append(f"{days}d")
-    if hours:
-        parts.append(f"{hours}h")
-    if minutes or not parts:
-        parts.append(f"{minutes}m")
-    return " ".join(parts)
-
-
-def format_reset(reset_at: datetime | None) -> str:
-    """Format time until quota reset."""
-    if reset_at is None:
-        return "—"
-    now = datetime.now(timezone.utc)
-    if reset_at.tzinfo is None:
-        reset_at = reset_at.replace(tzinfo=timezone.utc)
-    delta = (reset_at - now).total_seconds()
-    if delta <= 0:
-        return "now"
-    return format_duration(delta)
+from aintbroke.utils import format_reset
 
 
 def usage_bar(percent: float, width: int = 8) -> Text:
@@ -125,13 +95,17 @@ def render_status_table(results: list[UsageData], console: Console | None = None
     table.add_column("Resets In", min_width=12)
 
     for data in results:
-        provider_name = data.provider.capitalize()
-        if data.provider == "openrouter":
-            provider_name = "OpenRouter"
-        elif data.provider == "openai":
-            provider_name = "OpenAI"
-        elif data.provider == "deepseek":
-            provider_name = "DeepSeek"
+        names = {
+            "openrouter": "OpenRouter",
+            "openai": "OpenAI",
+            "deepseek": "DeepSeek",
+            "claude": "Claude",
+            "codex": "Codex",
+            "gemini": "Gemini",
+            "grok": "Grok",
+            "opencode": "OpenCode",
+        }
+        provider_name = names.get(data.provider, data.provider.capitalize())
 
         table.add_row(
             provider_name,

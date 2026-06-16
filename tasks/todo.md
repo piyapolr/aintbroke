@@ -16,12 +16,12 @@
 
 ## Phase 2 — CLI Credential Reuse
 
-- [ ] Implement `utils.py` — OAuth token refresh, JWT decode, time formatting
-- [ ] Implement `providers/claude.py` — OAuth + Admin API with token refresh
-- [ ] Implement `providers/codex.py` — OAuth + JSON-RPC fallback
-- [ ] Implement `providers/gemini.py` — Gemini CLI OAuth + quota API
-- [ ] Implement `providers/grok.py` — Auth.json + billing JSON-RPC
-- [ ] Register Phase 2 providers in `providers/__init__.py`
+- [x] Implement `utils.py` — OAuth token refresh, JWT decode, time formatting
+- [x] Implement `providers/claude.py` — OAuth + Admin API with token refresh
+- [x] Implement `providers/codex.py` — OAuth + JSON-RPC fallback
+- [x] Implement `providers/gemini.py` — Gemini CLI OAuth + quota API
+- [x] Implement `providers/grok.py` — Auth.json + billing JSON-RPC
+- [x] Register Phase 2 providers in `providers/__init__.py`
 
 ## Phase 3 — OpenCode Integration + Cost Tracking
 
