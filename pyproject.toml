@@ -9,7 +9,7 @@ description = "Are we AI-broke yet? A TUI to track AI coding provider usage, cos
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.10"
-authors = [{ name = "aintbroke contributors" }]
+authors = [{ name = "piyapolr" }]
 keywords = ["ai", "usage", "tui", "terminal", "claude", "openai", "copilot"]
 classifiers = [
     "Development Status :: 3 - Alpha",

@@ -1,22 +1,30 @@
 # aintbroke — Progress Log
 
-## Status: Phase 5 — Complete ✓ | Ready for Release
+## Status: ALL PHASES COMPLETE ✓
 
-### Phase 1–4 — Complete ✓
-- Foundation, 8 providers, cost tracking, Textual dashboard, history, config commands
+### Phase 1 — Complete ✓
+- Foundation, API-key providers (DeepSeek, OpenRouter, OpenAI), one-shot CLI
+
+### Phase 2 — Complete ✓
+- CLI credential providers (Claude, Codex, Gemini, Grok), utils.py
+
+### Phase 3 — Complete ✓
+- OpenCode integration, pricing, worth ratio, cost/projects/models commands
+
+### Phase 4 — Complete ✓
+- Textual dashboard (`watch`), history + backfill, config commands
 
 ### Phase 5 — Complete ✓
+- Error handling on all providers, stale snapshot fallback
+- 29 tests (all 8 providers covered), CI, docs, PyPI workflow
+- CONTRIBUTING.md, CHANGELOG.md, docs/PROVIDERS.md
 
-- [x] `errors.py` — actionable messages for rate limits, expired tokens, offline, missing creds
-- [x] Stale snapshot fallback when offline (`get_latest_snapshot` + `[stale]` indicator)
-- [x] JSON output on all major commands (`check`, `cost`, `projects`, `models`, `history`, `config`)
-- [x] 22 tests: providers (DeepSeek, OpenRouter), config, pricing, cost, db, errors, CLI
-- [x] GitHub Actions CI — ruff, mypy, pytest on Python 3.10 + 3.12
-- [x] PyPI publish workflow (triggered on GitHub release)
-- [x] README with install, quickstart, all commands
-- [x] `docs/PROVIDERS.md` — per-provider setup guide
+### Release — Complete ✓
+- [x] Package builds (`python -m build`)
+- [x] GitHub repo: https://github.com/piyapolr/aintbroke
+- [x] Tag v0.1.0
+- [x] GitHub release with changelog
 
-### Release Checklist
-- [ ] Create GitHub repo and push
-- [ ] Tag v0.1.0 and create GitHub release to trigger PyPI publish
-- [ ] Or: `pip install build && python -m build && twine upload dist/*`
+### Post-Release (manual)
+- Configure PyPI trusted publishing on GitHub for automated publish
+- Or: `twine upload dist/*` with PyPI API token

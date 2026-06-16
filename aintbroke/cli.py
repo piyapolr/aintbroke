@@ -145,9 +145,12 @@ def history(days: int, provider_filter: str | None, output_format: str) -> None:
         render_history_view(provider_filter, days=days, console=Console())
 
 
-@cli.group()
-def config() -> None:
+@cli.group(invoke_without_command=True)
+@click.pass_context
+def config(ctx: click.Context) -> None:
     """Manage aintbroke configuration."""
+    if ctx.invoked_subcommand is None:
+        ctx.invoke(config_show)
 
 
 @config.command("show")

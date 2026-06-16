@@ -13,7 +13,7 @@ pip install aintbroke
 Or from source:
 
 ```bash
-git clone https://github.com/your-org/aintbroke.git
+git clone https://github.com/piyapolr/aintbroke.git
 cd aintbroke
 pip install -e ".[dev]"
 ```

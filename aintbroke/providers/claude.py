@@ -8,6 +8,7 @@ from pathlib import Path
 import httpx
 
 from aintbroke.config import get_api_key
+from aintbroke.errors import not_configured
 from aintbroke.models import ModelUsage, QuotaWindow, UsageData
 from aintbroke.providers.base import Provider
 from aintbroke.utils import decode_jwt_claims, is_token_expired, read_json_file, unix_to_datetime
@@ -179,7 +180,7 @@ class ClaudeProvider(Provider):
         if not admin_key and not oauth_token:
             return UsageData(
                 provider=self.name,
-                error="Not configured — set ANTHROPIC_ADMIN_KEY or run `claude` to authenticate",
+                error=not_configured(self.name),
                 fetched_at=datetime.now(timezone.utc),
             )
 

@@ -7,6 +7,7 @@ from datetime import datetime, timedelta, timezone
 import httpx
 
 from aintbroke.config import get_api_key
+from aintbroke.errors import format_http_error, format_request_error, not_configured
 from aintbroke.models import CreditBalance, ModelUsage, UsageData
 from aintbroke.providers.base import Provider
 
@@ -28,8 +29,8 @@ class OpenAIProvider(Provider):
         if not api_key:
             return UsageData(
                 provider=self.name,
-                error="Not configured — set OPENAI_ADMIN_KEY or OPENAI_API_KEY",
-                fetched_at=datetime.now(),
+                error=not_configured(self.name),
+                fetched_at=datetime.now(timezone.utc),
             )
 
         now = datetime.now(timezone.utc)
@@ -142,14 +143,14 @@ class OpenAIProvider(Provider):
         except httpx.HTTPStatusError as exc:
             return UsageData(
                 provider=self.name,
-                error=f"HTTP {exc.response.status_code}: {exc.response.text[:200]}",
-                fetched_at=datetime.now(),
+                error=format_http_error(exc),
+                fetched_at=datetime.now(timezone.utc),
             )
         except httpx.RequestError as exc:
             return UsageData(
                 provider=self.name,
-                error=f"Request failed: {exc}",
-                fetched_at=datetime.now(),
+                error=format_request_error(exc),
+                fetched_at=datetime.now(timezone.utc),
             )
 
         return UsageData(

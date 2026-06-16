@@ -7,6 +7,7 @@ from pathlib import Path
 
 import httpx
 
+from aintbroke.errors import format_http_error, format_request_error, not_configured
 from aintbroke.models import QuotaWindow, UsageData
 from aintbroke.providers.base import Provider
 from aintbroke.utils import (
@@ -166,7 +167,7 @@ class GeminiProvider(Provider):
         if error or not access_token:
             return UsageData(
                 provider=self.name,
-                error=error or "Not configured",
+                error=error or not_configured(self.name),
                 fetched_at=datetime.now(timezone.utc),
             )
 
@@ -189,21 +190,15 @@ class GeminiProvider(Provider):
                 quota_data = response.json()
 
         except httpx.HTTPStatusError as exc:
-            if exc.response.status_code == 401:
-                return UsageData(
-                    provider=self.name,
-                    error="Token expired — run `gemini` to re-authenticate",
-                    fetched_at=datetime.now(timezone.utc),
-                )
             return UsageData(
                 provider=self.name,
-                error=f"HTTP {exc.response.status_code}",
+                error=format_http_error(exc),
                 fetched_at=datetime.now(timezone.utc),
             )
         except httpx.RequestError as exc:
             return UsageData(
                 provider=self.name,
-                error=f"Request failed: {exc}",
+                error=format_request_error(exc),
                 fetched_at=datetime.now(timezone.utc),
             )
 

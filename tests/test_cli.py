@@ -27,6 +27,14 @@ def test_cli_config_show() -> None:
     assert "claude" in data["providers"]
 
 
+def test_cli_config_default_shows_config() -> None:
+    runner = CliRunner()
+    result = runner.invoke(cli, ["config"])
+    assert result.exit_code == 0
+    data = json.loads(result.output)
+    assert "providers" in data
+
+
 def test_cli_config_set_budget(tmp_path, monkeypatch) -> None:
     config_path = tmp_path / "config.toml"
     monkeypatch.setattr("aintbroke.config.DEFAULT_CONFIG_PATH", config_path)

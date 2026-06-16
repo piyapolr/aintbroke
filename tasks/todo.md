@@ -1,29 +1,19 @@
 # aintbroke — Todo List
 
-## Phase 1 — Foundation + Simple Providers (MVP) ✓
+## All Phases Complete ✓
 
-- [x] All Phase 1 tasks complete
+- [x] Phase 1 — Foundation + Simple Providers (MVP)
+- [x] Phase 2 — CLI Credential Reuse
+- [x] Phase 3 — OpenCode Integration + Cost Tracking
+- [x] Phase 4 — Dashboard + History
+- [x] Phase 5 — Polish + Release
+- [x] Contributing guide (CONTRIBUTING.md)
+- [x] CHANGELOG.md for v0.1.0
+- [x] Provider tests (OpenAI, Claude, OpenCode + existing)
+- [x] Error handling on all 8 providers
+- [x] `aintbroke config` shows config (per SPEC)
+- [x] GitHub repo + v0.1.0 release
 
-## Phase 2 — CLI Credential Reuse ✓
+## Optional Post-Release
 
-- [x] All Phase 2 tasks complete
-
-## Phase 3 — OpenCode Integration + Cost Tracking ✓
-
-- [x] All Phase 3 tasks complete
-
-## Phase 4 — Dashboard + History ✓
-
-- [x] All Phase 4 tasks complete
-
-## Phase 5 — Polish + Release ✓
-
-- [x] Error handling (rate limits, expired tokens, offline, missing creds)
-- [x] JSON output mode (`--format json`)
-- [x] Unit tests for each provider (mocked HTTP)
-- [x] Integration tests for config loading
-- [x] CLI tests with Click test runner
-- [x] GitHub Actions CI (ruff, mypy, pytest)
-- [x] README with install + quickstart
-- [x] Provider setup guide (docs/PROVIDERS.md)
-- [x] PyPI publish workflow (.github/workflows/publish.yml)
+- [ ] PyPI publish (requires PyPI API token or trusted publishing setup)

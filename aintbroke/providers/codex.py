@@ -10,6 +10,7 @@ from pathlib import Path
 
 import httpx
 
+from aintbroke.errors import format_http_error, format_request_error, not_configured
 from aintbroke.models import CreditBalance, QuotaWindow, UsageData
 from aintbroke.providers.base import Provider
 from aintbroke.utils import decode_jwt_claims, read_json_file, unix_to_datetime
@@ -169,7 +170,7 @@ class CodexProvider(Provider):
         if not token:
             return UsageData(
                 provider=self.name,
-                error="Not configured — run `codex` to authenticate",
+                error=not_configured(self.name),
                 fetched_at=datetime.now(timezone.utc),
             )
 
@@ -186,12 +187,12 @@ class CodexProvider(Provider):
         except httpx.HTTPStatusError as exc:
             return UsageData(
                 provider=self.name,
-                error=f"HTTP {exc.response.status_code}",
+                error=format_http_error(exc),
                 fetched_at=datetime.now(timezone.utc),
             )
         except httpx.RequestError as exc:
             return UsageData(
                 provider=self.name,
-                error=f"Request failed: {exc}",
+                error=format_request_error(exc),
                 fetched_at=datetime.now(timezone.utc),
             )
