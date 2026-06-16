@@ -5,6 +5,7 @@ from aintbroke.providers.deepseek import DeepSeekProvider
 from aintbroke.providers.gemini import GeminiProvider
 from aintbroke.providers.grok import GrokProvider
 from aintbroke.providers.openai import OpenAIProvider
+from aintbroke.providers.opencode import OpenCodeProvider
 from aintbroke.providers.openrouter import OpenRouterProvider
 
 PROVIDERS: dict[str, type[Provider]] = {
@@ -14,6 +15,7 @@ PROVIDERS: dict[str, type[Provider]] = {
     "gemini": GeminiProvider,
     "openrouter": OpenRouterProvider,
     "deepseek": DeepSeekProvider,
+    "opencode": OpenCodeProvider,
     "grok": GrokProvider,
 }
 

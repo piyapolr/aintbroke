@@ -10,7 +10,7 @@ from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
 
-from aintbroke.models import UsageData
+from aintbroke.models import ModelUsage, ProjectSummary, UsageData, WorthRatio
 from aintbroke.utils import format_reset
 
 
@@ -42,6 +42,10 @@ def _quota_summary(data: UsageData) -> str:
             return f"${data.spend['7d']:.2f}/7d"
         if "30d" in data.spend:
             return f"${data.spend['30d']:.2f}/30d"
+        if "total" in data.spend:
+            return f"${data.spend['total']:.2f} total"
+    if data.plan == "Local DB":
+        return "Local DB"
     return "—"
 
 
@@ -135,3 +139,141 @@ def render_json(results: list[UsageData]) -> None:
 
     output = [serialize(r) for r in results]
     print(json.dumps(output, indent=2))
+
+
+def _format_tokens(count: int) -> str:
+    if count >= 1_000_000:
+        return f"{count / 1_000_000:.1f}M"
+    if count >= 1_000:
+        return f"{count / 1_000:.1f}K"
+    return str(count)
+
+
+def render_cost_view(
+    results: list[UsageData],
+    worth_ratios: list[tuple[UsageData, WorthRatio | None]],
+    console: Console | None = None,
+) -> None:
+    """Print worth ratio and per-model cost breakdown."""
+    console = console or Console()
+    table = Table(title="aintbroke — Cost Efficiency", expand=True)
+    table.add_column("Provider", style="cyan")
+    table.add_column("Paid", justify="right")
+    table.add_column("Used Value", justify="right")
+    table.add_column("Ratio", justify="right")
+    table.add_column("Label")
+
+    for data, ratio in worth_ratios:
+        if ratio is None:
+            continue
+        if ratio.label == "Pay per use":
+            table.add_row(
+                data.provider.capitalize(),
+                "—",
+                f"${ratio.used_value:.2f}",
+                "—",
+                ratio.label,
+            )
+        else:
+            color = "green" if ratio.ratio >= 1.0 else "yellow" if ratio.ratio >= 0.5 else "red"
+            table.add_row(
+                data.provider.capitalize(),
+                f"${ratio.paid_amount:.2f}",
+                f"${ratio.used_value:.2f}",
+                f"[{color}]{ratio.ratio:.2f}[/{color}]",
+                ratio.label,
+            )
+
+    console.print(Panel(table, border_style="blue"))
+
+    for data, _ in worth_ratios:
+        if not data.model_usage:
+            continue
+        model_table = Table(title=f"{data.provider.capitalize()} — Per-Model", expand=True)
+        model_table.add_column("Model")
+        model_table.add_column("Tokens", justify="right")
+        model_table.add_column("Cost", justify="right")
+        for model in data.model_usage[:10]:
+            cost = model.cost_usd or model.computed_cost_usd or 0.0
+            model_table.add_row(
+                model.model_id,
+                _format_tokens(model.total_tokens),
+                f"${cost:.2f}",
+            )
+        console.print(model_table)
+
+
+def render_projects_view(
+    projects: list[ProjectSummary],
+    console: Console | None = None,
+) -> None:
+    """Print project-level usage summary."""
+    console = console or Console()
+    table = Table(title="aintbroke — Project Usage", expand=True)
+    table.add_column("Project", style="cyan", min_width=30)
+    table.add_column("Sessions", justify="right")
+    table.add_column("Models", justify="right")
+    table.add_column("Tokens", justify="right")
+    table.add_column("Cost", justify="right")
+
+    total_sessions = 0
+    total_tokens = 0
+    total_cost = 0.0
+    all_models: set[str] = set()
+
+    for proj in projects:
+        total_sessions += proj.sessions
+        total_tokens += proj.total_tokens
+        total_cost += proj.total_cost_usd
+        for m in proj.models_used:
+            all_models.add(m.model_id)
+        table.add_row(
+            proj.project_path,
+            str(proj.sessions),
+            str(len(proj.models_used)),
+            _format_tokens(proj.total_tokens),
+            f"${proj.total_cost_usd:.2f}",
+        )
+
+    table.add_section()
+    table.add_row(
+        "TOTAL",
+        str(total_sessions),
+        str(len(all_models)),
+        _format_tokens(total_tokens),
+        f"[bold]${total_cost:.2f}[/bold]",
+    )
+
+    console.print(Panel(table, border_style="blue"))
+
+
+def render_models_view(
+    models: list[ModelUsage],
+    console: Console | None = None,
+) -> None:
+    """Print per-model usage across all sources."""
+    console = console or Console()
+    table = Table(title="aintbroke — Per-Model Usage", expand=True)
+    table.add_column("Provider", style="cyan")
+    table.add_column("Model")
+    table.add_column("Input", justify="right")
+    table.add_column("Output", justify="right")
+    table.add_column("Cost", justify="right")
+
+    total_cost = 0.0
+    for model in models:
+        cost = model.cost_usd or model.computed_cost_usd or 0.0
+        total_cost += cost
+        table.add_row(
+            model.provider,
+            model.model_id,
+            _format_tokens(model.input_tokens),
+            _format_tokens(model.output_tokens),
+            f"${cost:.2f}",
+        )
+
+    if models:
+        table.add_section()
+        table.add_row("", "", "", "TOTAL", f"[bold]${total_cost:.2f}[/bold]")
+
+    console.print(Panel(table, border_style="blue"))

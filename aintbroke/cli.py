@@ -3,19 +3,30 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import date
 
 import click
 from rich.console import Console
 
 from aintbroke.config import load_config
-from aintbroke.display import render_json, render_status_table
+from aintbroke.cost import aggregate_model_usage, calculate_worth_ratio
+from aintbroke.db import save_model_usage_daily, save_snapshot
+from aintbroke.display import (
+    render_cost_view,
+    render_json,
+    render_models_view,
+    render_projects_view,
+    render_status_table,
+)
 from aintbroke.models import UsageData
 from aintbroke.providers import PROVIDERS
 from aintbroke.providers.base import Provider
+from aintbroke.providers.opencode import OpenCodeProvider
 
 
 async def fetch_all(
     provider_filter: str | None = None,
+    save_history: bool = False,
 ) -> list[UsageData]:
     """Fetch usage data from all enabled providers."""
     config = load_config()
@@ -37,7 +48,12 @@ async def fetch_all(
                 provider=name,
                 error="Not configured",
             )
-        return await provider.fetch()
+        data = await provider.fetch()
+        if save_history and not data.error:
+            save_snapshot(data)
+            if data.model_usage:
+                save_model_usage_daily(date.today(), name, data.model_usage)
+        return data
 
     tasks = [fetch_one(name) for name in enabled]
     results = await asyncio.gather(*tasks)
@@ -64,7 +80,7 @@ def cli(ctx: click.Context, output_format: str, provider_filter: str | None) -> 
 def check(output_format: str, provider_filter: str | None) -> None:
     """Fetch and display usage status for all providers."""
     try:
-        results = asyncio.run(fetch_all(provider_filter))
+        results = asyncio.run(fetch_all(provider_filter, save_history=True))
     except click.ClickException:
         raise
     except Exception as exc:
@@ -74,6 +90,71 @@ def check(output_format: str, provider_filter: str | None) -> None:
         render_json(results)
     else:
         render_status_table(results, Console())
+
+
+@cli.command()
+@click.option("--format", "output_format", type=click.Choice(["table", "json"]), default="table")
+def cost(output_format: str) -> None:
+    """Show cost efficiency and worth ratio."""
+    try:
+        results = asyncio.run(fetch_all())
+    except Exception as exc:
+        raise click.ClickException(str(exc)) from exc
+
+    worth_ratios = [(data, calculate_worth_ratio(data)) for data in results]
+    worth_ratios = [(d, r) for d, r in worth_ratios if r is not None]
+
+    if output_format == "json":
+        from dataclasses import asdict
+
+        output = [
+            {"provider": d.provider, "worth_ratio": asdict(r)}
+            for d, r in worth_ratios
+        ]
+        import json
+
+        print(json.dumps(output, indent=2))
+    else:
+        render_cost_view(results, worth_ratios, Console())
+
+
+@cli.command()
+@click.option("--format", "output_format", type=click.Choice(["table", "json"]), default="table")
+def projects(output_format: str) -> None:
+    """Show project-level usage from OpenCode DB."""
+    provider = OpenCodeProvider()
+    if not provider.is_available():
+        raise click.ClickException("OpenCode DB not found at ~/.local/share/opencode/opencode.db")
+
+    summaries = provider.get_project_summaries()
+
+    if output_format == "json":
+        import json
+        from dataclasses import asdict
+
+        print(json.dumps([asdict(s) for s in summaries], indent=2, default=str))
+    else:
+        render_projects_view(summaries, Console())
+
+
+@cli.command()
+@click.option("--format", "output_format", type=click.Choice(["table", "json"]), default="table")
+def models(output_format: str) -> None:
+    """Show per-model usage across all providers."""
+    try:
+        results = asyncio.run(fetch_all())
+    except Exception as exc:
+        raise click.ClickException(str(exc)) from exc
+
+    all_models = aggregate_model_usage(results)
+
+    if output_format == "json":
+        import json
+        from dataclasses import asdict
+
+        print(json.dumps([asdict(m) for m in all_models], indent=2))
+    else:
+        render_models_view(all_models, Console())
 
 
 def main() -> None:
